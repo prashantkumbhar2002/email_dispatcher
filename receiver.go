@@ -29,29 +29,30 @@ func sendEmail(id int, recipient Recepient, dlq *[]Recepient) {
 	smtpTo := recipient.Email
 	
 	// Build the email message
-	message := []byte(fmt.Sprintf("From: %s\r\n", smtpFrom) +
-		fmt.Sprintf("To: %s\r\n", smtpTo) +
-		fmt.Sprintf("Subject: %s\r\n", "Welcome to the system") +
+	emailTemplate, err := BuildEmailTemplate("email.tmpl", recipient)
+	if err != nil {
+		fmt.Printf("worker %d Error building email template: %v\n", id, err)
+		*dlq = append(*dlq, recipient)
+		return
+	}
+
+	message := []byte(fmt.Sprintf("From: %s\r\n", smtpFrom) + fmt.Sprintf("To: %s\r\n", smtpTo) +
+		fmt.Sprintf("Subject: %s\r\n", "Welcome to PK's Email Dispatcher") +
 		"MIME-Version: 1.0\r\n" +
 		"Content-Type: text/html; charset=\"UTF-8\"\r\n" +
-		"\r\n" +
-		"<p>Hi "+recipient.Name+",</p><p>Welcome to the system.</p><p>Thank you for registering.</p>")
-	
+		"\r\n" + emailTemplate)
+
 	// Send the email
-	err := smtp.SendMail(
-		smtpHost+":"+strconv.Itoa(smtpPort),
+	err = smtp.SendMail( smtpHost+":"+strconv.Itoa(smtpPort),
 		nil, // MailHog usually doesn't require authentication
 		smtpFrom,
 		[]string{smtpTo},
-		message,
-	)
-	
+		message)
 	if err != nil {
 		fmt.Printf("Error sending email: %v\n", err)
 		*dlq = append(*dlq, recipient)
 		return
 	}
-	
 	fmt.Printf("Email sent to: %s\n", smtpTo)
 }
 
